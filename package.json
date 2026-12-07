@@ -1,0 +1,14 @@
+{
+  "name": "vocab_machine",
+  "version": "0.0.0",
+  "description": "Ranks Norwegian C1 vocabulary by learning value and turns it into Anki flashcards with AI-written content and audio.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
