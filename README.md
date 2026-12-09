@@ -22,6 +22,10 @@ I built it to prepare for the Norskprøven C1 exam, and use it daily.
 - Runs a self-check on every load that shows a red warning if a core rule breaks.
 - Has 28 regression tests that run against the real app code.
 
+## How it was built
+
+The decisions behind it, with dates and measured results, are in [docs/HISTORY.md](docs/HISTORY.md).
+
 ## Built with
 
 - Node.js and Express for a small local server that keeps the API keys off the page.
