@@ -703,6 +703,7 @@ function save() {
   localStorage.setItem('nvc_elkey',       elKey);
   localStorage.setItem('nvc_voiceid',     voiceId);
   writeTSV(); // no-ops silently if autosave not configured
+  queueDataLog(); // copy to disk + git (see DATA LOG)
 }
 
 async function exportData(unique = false) {
@@ -1366,7 +1367,7 @@ const DUP_BANDS = [
   { bg: 'rgba(244,114,182,.08)', ac: '#f472b6' },
 ];
 const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
-function saveDismissedDupes() { try { localStorage.setItem('nvc_dismissed_dupes', JSON.stringify([...dismissedDupePairs])); } catch {} }
+function saveDismissedDupes() { try { localStorage.setItem('nvc_dismissed_dupes', JSON.stringify([...dismissedDupePairs])); } catch {} queueDataLog(); }
 // A group member is still "live" if it exists AND hasn't been moved or removed
 // since the scan — archiving / deleting / restoring it changes that, so it drops out.
 function dupeLiveMember(id) {
@@ -4326,6 +4327,62 @@ function selfCheck() {
   b.textContent = `⚠ Logic self-check failed: ${failed.join(' · ')} — a recent code change broke this. Open the console, or run: node test.cjs`;
 }
 
+// ── DATA LOG ───────────────────────────────────────────────────────────
+// Every change is also sent to the server, which keeps a copy on disk
+// (~/Desktop/app_data/vocab_machine.json) under git. Keys are never sent.
+// If this browser has no words but a saved copy exists, a banner offers it.
+let dataLogTimer = null;
+function queueDataLog() {
+  clearTimeout(dataLogTimer);
+  dataLogTimer = setTimeout(sendDataLog, 3000);
+}
+async function sendDataLog() {
+  dataLogTimer = null;
+  try {
+    const r = await fetch('/api/data-log', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version: 1, active, archive, suggestions, dismissed, dupes,
+        item_models: Object.fromEntries(itemModels), dismissed_dupes: [...dismissedDupePairs] })
+    });
+    if (r.status === 409) showDataLogBanner(await r.json());
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && dataLogTimer) { clearTimeout(dataLogTimer); sendDataLog(); }
+});
+async function checkDataLog() {
+  if (active.length + archive.length) return;
+  try {
+    const info = await (await fetch('/api/data-log/info')).json();
+    if (info.exists && info.count > 0) showDataLogBanner(info);
+  } catch {}
+}
+function showDataLogBanner(info) {
+  if (document.getElementById('dataLogBanner')) return;
+  const when = info.saved ? new Date(info.saved).toLocaleString() : 'an earlier session';
+  const bar = document.createElement('div');
+  bar.id = 'dataLogBanner';
+  bar.style.cssText = 'position:sticky;top:0;z-index:9999;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 18px;background:#181c23;color:#e6e9ef;border-bottom:2px solid #c9922e;font-size:13px';
+  bar.innerHTML = `<span style="flex:1">No words in this browser. A saved copy from <b>${when}</b> has <b>${Number(info.count).toLocaleString()}</b> words.</span>
+    <button class="btn" onclick="loadDataLog()">Load saved copy</button>
+    <button class="btn" onclick="this.parentNode.remove()">Not now</button>`;
+  document.body.prepend(bar);
+}
+async function loadDataLog() {
+  try {
+    const d = await (await fetch('/api/data-log')).json();
+    if (!Array.isArray(d.active) || !Array.isArray(d.archive)) throw new Error('the saved copy is incomplete');
+    if (!confirm(`Load the saved copy?\n\n${d.active.length} active · ${d.archive.length} archived · saved ${(d.saved || '').slice(0, 10)}`)) return;
+    active = d.active; archive = d.archive;
+    suggestions = d.suggestions || []; dismissed = d.dismissed || []; dupes = d.dupes || [];
+    itemModels = new Map(Object.entries(d.item_models || {}));
+    dismissedDupePairs = new Set(d.dismissed_dupes || []);
+    saveDismissedDupes(); save(); render(); renderSuggestions();
+    document.getElementById('dataLogBanner')?.remove();
+  } catch (err) { alert('Could not load the saved copy: ' + err.message); }
+}
+
 // ── INIT ───────────────────────────────────────────────────────────────
 loadStorage();
 rescoreAll();        // recompute learning-priority scores
@@ -4335,6 +4392,7 @@ render();
 renderSuggestions();
 initAutosave();
 selfCheck();    // verify core logic invariants still hold (silent unless broken)
+checkDataLog(); // empty browser + saved copy on disk → offer it
 
 document.getElementById('settingsModal').addEventListener('click', function(e) {
   if (e.target === this) closeSettings();
