@@ -4,6 +4,9 @@ A tool for learning Norwegian at C1 level. It ranks a list of 2,500+ words and p
 
 I built it to prepare for the Norskprøven C1 exam, and use it daily.
 
+![The word list](docs/screenshots/word-list.png)
+*The word list, ranked by learning priority. Each column is one of the features Claude scores; the tags flag grammar words (S), interference with English (I3), modal particles (mp) and opaque idioms (Op).*
+
 ## What it does
 
 **Ranks what to learn first.** Claude scores every item on twelve language features: how common it is, how essential to understanding a text, how easily it is confused with English, what register it belongs to, and more. A weighted formula turns these into one priority score, so the most useful words come first.
@@ -21,6 +24,9 @@ I built it to prepare for the Norskprøven C1 exam, and use it daily.
 - Caches generated cards so re-exports cost nothing.
 - Runs a self-check on every load that shows a red warning if a core rule breaks.
 - Has 28 regression tests that run against the real app code.
+
+![Duplicate detection](docs/screenshots/duplicates.png)
+*Duplicate detection: a Norwegian stemmer groups inflected forms, reorderings and phrases contained in longer ones, with the reason and match strength for each group.*
 
 ## How it was built
 
